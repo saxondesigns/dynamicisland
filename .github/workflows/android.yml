@@ -1,4 +1,3 @@
-# Put this at .github/workflows/android.yml. Unzip dia-android.zip so settings.gradle.kts sits in the repo root.
 name: Android CI
 on: [push, workflow_dispatch]
 jobs:
@@ -12,9 +11,13 @@ jobs:
         with: { gradle-version: "8.7" }
       - name: Build
         run: |
-          # Finds the Dia project even if it was unzipped into a subfolder
-          S=$(grep -rl 'rootProject.name = "DiaAndroid"' --include=settings.gradle.kts . | head -1)
-          [ -n "$S" ] || { echo "settings.gradle.kts not found. Unzip dia-android.zip into the repo."; exit 1; }
+          S=$(grep -rl 'rootProject.name = "DiaAndroid"' --include=settings.gradle.kts . | head -1 || true)
+          if [ -z "$S" ]; then
+            Z=$(find . -iname 'dia-android*.zip' | head -1)
+            [ -n "$Z" ] || { echo "No Dia project or dia-android.zip found in the repo."; exit 1; }
+            mkdir -p dia-build && unzip -q "$Z" -d dia-build
+            S=dia-build/settings.gradle.kts
+          fi
           gradle -p "$(dirname "$S")" :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: dia-debug-apk, path: "**/build/outputs/apk/debug/*.apk" }
